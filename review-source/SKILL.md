@@ -18,13 +18,20 @@ description: >-
 
 # Review Source — AppSec/Pentest Source Code Audit
 
-## Hai chế độ hoạt động
+## Ba chế độ hoạt động
 
 - **Tư vấn (mặc định)**: trả lời câu hỏi bảo mật, review một phần nhỏ, triage.
   Chỉ nạp skill KHÔNG tự động kích hoạt audit đầy đủ hay sinh file báo cáo.
-- **Audit đầy đủ**: chỉ chạy quy trình multi-agent 3 phase + sinh báo cáo khi
-  người dùng yêu cầu rõ ("audit/pentest repo này", "review toàn diện",
-  "quét hết lỗ hổng", hoặc đưa đường dẫn repo và bảo tìm lỗ hổng).
+- **Audit đầy đủ**: chạy quy trình multi-agent 3 phase + sinh báo cáo khi người
+  dùng yêu cầu rõ ("audit/pentest repo này", "review toàn diện", "quét hết lỗ
+  hổng", hoặc đưa đường dẫn repo và bảo tìm lỗ hổng).
+- **Diff/PR review** (ToB differential-review): khi review một commit/PR/diff.
+  Rẻ hơn full-scan, đào sâu theo kích thước thay đổi: **SMALL <20 file = DEEP /
+  MEDIUM 20–200 = FOCUSED / LARGE 200+ = SURGICAL**. Ưu tiên theo risk tier:
+  HIGH (auth/crypto/gọi ngoài/chuyển giá trị/**gỡ bỏ validation**) > MEDIUM
+  (logic nghiệp vụ/đổi state/API public mới) > LOW (comment/test/UI/log).
+  **Bắt đầu bằng `git blame` code bị xoá** để bắt check bảo mật bị gỡ và
+  **regress fix cũ**; đối chiếu diff với bất biến hệ thống/trust boundary.
 
 Nếu yêu cầu mập mờ, hỏi **một câu** xác định chế độ trước khi tạo file/chạy full.
 
@@ -116,6 +123,9 @@ nêu rõ: phạm vi file, loại sink phụ trách, và định dạng kết qu�
    (mọi file mã nguồn trong phạm vi) dưới dạng checklist — đây là thước đo độ phủ
    "đọc hết mọi file" của cả quá trình. Trích riêng toàn bộ manifest/lockfile
    dependency để chuyển cho agent CVE.
+   - **Priming bề mặt tấn công (Vulnhuntr)**: đọc README/docs, tóm tắt NGẮN mục
+     đích + **bề mặt tấn công mạng** + tính năng nhận input từ xa. Tóm tắt này
+     nhồi vào brief của mọi hunter để định hướng trước khi đọc code.
 2. **Agent Entrypoint/Routing**: định vị TOÀN BỘ endpoint — route HTTP, handler,
    controller, middleware xác thực/phân quyền, CLI, cron, listener, deserializer,
    webhook. Lập **DANH SÁCH ENDPOINT ĐẦY ĐỦ** kèm method + đường dẫn + handler;
@@ -132,6 +142,12 @@ nêu rõ: phạm vi file, loại sink phụ trách, và định dạng kết qu�
 > **Độ phủ chỉ được tính qua path + check đã ghi nhận trong ledger — KHÔNG tính
 > bằng "số agent đã chạy" hay "đã quét xong".** Đây là chốt chống bỏ sót: một
 > đơn vị chỉ `covered` khi có file:line đã đọc + check cụ thể đã làm.
+
+> **Hiểu trước khi phán (ToB audit-context)**: với subsystem phức tạp/nhạy cảm
+> (auth, thanh toán, parser), trước khi săn hãy ghi mini-dossier mỗi hàm quan
+> trọng: **bất biến phải giữ (kèm dòng) · giả định tin tưởng · gọi hàm nào &
+> cần gì ở chúng · câu hỏi mở**. Ở bước này KHÔNG đặt tên lỗ hổng/severity.
+> "Giả định ghi *nothing-found* chính là đầu vào quý nhất cho việc săn."
 
 ### Phase 2 — Execution (10 agent song song, +1 pwnable khi có mã native)
 
@@ -158,7 +174,14 @@ Mỗi agent phụ trách một họ lỗ hổng OWASP. Quy trình chuẩn của 
      tồn tại**; so "component này đảm bảo gì" với "component kế tiếp giả định gì".
    - **Thử sad path**: giá trị vắng/rỗng/0/âm/vượt max/trùng/mã hoá lẫn/cũ/đã thu
      hồi/đảo thứ tự/đồng thời/di trú dở — ở chỗ interface thực sự nhận.
-   - Soi luôn **lỗ hổng logic** (`references/logic-flaws.md`).
+   - **Truy hồi call-chain lặp (Vulnhuntr)** cho repo lớn: thay vì ôm cả file,
+     lần theo chuỗi — khi cần code của một hàm/class/biến ở file khác thì mở đúng
+     symbol đó rồi tiếp, **lặp tới khi chuỗi từ input người dùng tới sink đầy đủ**.
+     Chỉ lấy symbol của dự án (bỏ stdlib/third-party). Chuỗi chưa khép kín =
+     chưa đủ để `confirmed`.
+   - Soi luôn **lỗ hổng logic** (`references/logic-flaws.md`). Với IDOR/BOLA
+     (Sentry): **chưa hiểu mô hình phân quyền thì chưa trace**; theo `id` từ điểm
+     vào (URL/query/body) tới lệnh ORM, ghi lại MỌI check giữa chúng.
 4. **Kết luận theo mô hình 3 verdict** (thay cho "an toàn/nghi ngờ" cũ):
    - `confirmed` — dựng được luồng + kết quả quan sát được + đủ 6 yếu tố boundary.
    - `needs_validation` — luồng hợp lý nhưng **bị chặn bởi một sự thật KHÔNG có
@@ -201,14 +224,17 @@ Phân bổ 10 agent gợi ý (điều chỉnh theo repo thực tế):
    **agent xác minh KHÔNG BAO GIỜ là agent đã tìm ra finding**, và không được
    nhận kết luận của người tìm. Brief của nó: *"Bạn không viết ứng viên này. Hãy
    cố BÁC BỎ nó bằng source và bằng chứng cục bộ."* Với mỗi ứng viên:
+   - **Step 0 — diễn đạt lại claim bằng lời của mình** (claim/root cause/trigger/
+     impact/threat model). "Một nửa FP sụp ngay ở bước này." (ToB)
    - Mở lại file đúng số dòng, đối chiếu code trích dẫn **nguyên văn**.
-   - Dựng lại luồng, chủ động tìm **lý do loại** (sanitizer bị bỏ sót, input
-     không tới được sink, quyền đã chặn ở middleware, boundary không thực sự
-     bị vượt...).
+   - Chạy ứng viên qua **battery 6 cổng** (Process / Reachability / Real-impact /
+     PoC / Math-bounds / Environment) và **7 brocards** loại — chi tiết ở
+     `references/verification-and-coverage.md`.
    - Kết luận lại thành một trong ba verdict: `confirmed` / `needs_validation`
      / `rejected`. Nếu một sự thật cần thiết **không có trong source** →
-     `needs_validation` + ghi blocker (xem quy tắc source-visibility trong
-     `references/verification-and-coverage.md`).
+     `needs_validation` + ghi blocker (quy tắc source-visibility).
+   - **Sau khi loại từng cái, kiểm tra tổ hợp**: các ứng viên trượt cổng riêng lẻ
+     có ghép thành **chuỗi khai thác** không? (ToB batch triage.)
    - **Đối chiếu coverage ledger**: mọi đơn vị đã `covered` (có path+check ghi
      nhận)? Còn `planned`/`in_progress`/`blocked`? Lớp logic và dependency/CVE
      đã có kết luận? Nếu còn đơn vị chưa phủ → **kích hoạt lại Phase 1/2** cho
@@ -262,9 +288,11 @@ Tách theo verdict:
   source) để lần chạy sau không raise lại.
 
 Mỗi `confirmed` có **severity** và **confidence tách rời nhau** (độ nghiêm trọng
-≠ độ chắc chắn): severity bằng decision tree pentest-report; confidence =
-low/medium/high theo mức chắc của bằng chứng. Nguyên tắc: *"nếu không nói được
-thiệt hại cụ thể thì severity thấp hơn bạn cảm thấy"*.
+≠ độ chắc chắn): severity bằng decision tree pentest-report; confidence = **0–10**
+(0–6 low / 7 medium / 8–10 high; cap ≤6 nếu PoC không khởi đầu từ input từ xa).
+Nguyên tắc: *"nếu không nói được thiệt hại cụ thể thì severity thấp hơn bạn cảm
+thấy"*. Thêm 2 trường ngắn để ưu tiên (ToB): **Exploitability** EASY/MEDIUM/HARD
+và **Blast radius** (phạm vi ảnh hưởng: 1 user / cross-tenant / toàn hệ thống).
 
 **Bắt buộc gọi skill `pentest-report` (Mode: WRITE)** để viết từng finding — đó
 là chuẩn báo cáo nội bộ, đúc kết từ 26k+ báo cáo. Tuân thủ **cấu trúc 4 phần**
@@ -285,6 +313,8 @@ mã nguồn vào đúng 4 phần (không bỏ yếu tố chống bịa):
 
 ```markdown
 # [Tên ngắn lỗ hổng] — [Tính năng/endpoint] — [Severity]
+> Verdict: confirmed · Confidence: <0-10> · Exploitability: EASY/MEDIUM/HARD · Blast radius: <...>
+> Taint flow: `<source>` -> `<propagation>` -> `<sink>`
 
 ## Description
 Chức năng `<tên>` (URL: `<endpoint>`, method `<GET/POST/...>`) tồn tại lỗ hổng
@@ -389,6 +419,10 @@ phần, KHÔNG khẳng định phần còn lại an toàn". Không dán nội du
 - Skill `semgrep` (nếu cần) — bổ trợ quét tĩnh để lấy danh sách ứng viên nhanh,
   nhưng mọi finding vẫn phải được trace thủ công trước khi vào báo cáo.
 
-> Phương pháp luận (verdict, adversarial validation, coverage ledger, boundary
-> gate) áp dụng từ Cloudflare `security-audit-skill`
-> (https://github.com/cloudflare/security-audit-skill, MIT).
+> Phương pháp luận tổng hợp từ các dự án mã nguồn mở hàng đầu:
+> Cloudflare `security-audit-skill` (verdict, adversarial validation, coverage
+> ledger, boundary gate); Trail of Bits `skills` (battery 6 cổng fp-check,
+> 7 brocards, differential/PR review, audit-context dossier, taint-honesty);
+> ProtectAI `vulnhuntr` (truy hồi call-chain lặp, confidence 0–10 + reachability
+> cap, priming bề mặt tấn công); `github/awesome-copilot` & `getsentry/skills`
+> (ký hiệu taint-flow, EPSS/KEV, quy tắc không-báo-LOW + cần-xác-minh-thủ-công).

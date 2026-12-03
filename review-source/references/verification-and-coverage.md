@@ -35,18 +35,65 @@ chỉ dành cho "bị chặn bởi sự thật ngoài source", không phải "ch
 
 ## 2. Cổng ứng viên (candidate gate)
 
-Một ứng viên chỉ được giữ khi:
+Để lên `confirmed`, ứng viên phải QUA ĐỦ 6 cổng (battery từ Trail of Bits
+`fp-check` — TẤT CẢ phải pass):
 
-1. Có **trace source tương đối đầy đủ** (file:line) + bằng chứng cho root cause,
-   gồm cả **control mạnh nhất nhìn thấy trong source**.
-2. Để thành `confirmed`: có **kết quả cục bộ quan sát được**, tác động có nghĩa
-   qua một boundary đã nêu, điều kiện đầy đủ, và **không còn lớp nào chặn**.
-3. **Không thổi phồng** (xem mục 3).
-4. Nếu một sự thật cần thiết không nhìn thấy trong source / không quan sát được
-   cục bộ → `needs_validation`, nêu blocker chính xác.
-5. Thiếu best practice mà không có principal/tài nguyên bị ảnh hưởng → loại hoặc
-   hardening note, KHÔNG phải finding.
-6. Trả về rỗng khi không có gì qua cổng. Không cố nặn ra LOW finding.
+1. **Process** — có bằng chứng cho từng bước (trace file:line + root cause +
+   control mạnh nhất nhìn thấy trong source).
+2. **Reachability** — có bằng chứng đường đi do kẻ tấn công điều khiển, và PoC
+   xác nhận tới được.
+3. **Real impact** — hệ quả thật (RCE / leo quyền / lộ thông tin / vượt boundary
+   có nghĩa). *Chỉ là "kém bền vững vận hành" → trượt.*
+4. **PoC validation** — PoC (pseudocode / chạy được / unit test) cho thấy
+   attacker control + trigger + impact.
+5. **Math bounds** — nếu lỗi phụ thuộc điều kiện số học (length/index/offset/
+   tràn), phải **chứng minh bằng đại số** rằng điều kiện xấu KHẢ THI. Nếu toán
+   học chứng minh validation đã chặn → trượt (là `rejected`).
+6. **Environment** — các lớp bảo vệ môi trường KHÔNG triệt tiêu hoàn toàn lỗ hổng.
+
+Và các quy tắc nền:
+
+- **Step 0 — diễn đạt lại claim bằng lời của mình TRƯỚC khi làm gì khác.** "Một
+  nửa false positive sụp ngay ở bước này vì claim không còn mạch lạc khi phát
+  biểu chính xác." (ToB). Ghi: claim, root cause, trigger, impact, threat model.
+- **Không thổi phồng** (xem mục 3). **Severity phải chứng minh** — LLM thiên về
+  "thấy lỗ hổng" và thổi severity.
+- Thiếu sự thật source-visible / không quan sát được cục bộ → `needs_validation`,
+  nêu blocker chính xác (mục 4).
+- Thiếu best practice mà không có principal/tài nguyên bị ảnh hưởng → loại hoặc
+  hardening note.
+- Trả về rỗng khi không có gì qua cổng. Không cố nặn ra LOW finding.
+
+### 7 brocards — quy tắc loại (ToB vulnerability-triage)
+
+Verifier loại ứng viên nếu trúng một trong các brocard (trừ khi có ngoại lệ nêu):
+
+1. **Không lỗ hổng nếu thiếu threat model** — phải đủ attacker + năng lực + cơ
+   chế khai thác + impact thật; thiếu một phần → `needs_validation`.
+2. **Không "exploit từ trên trời rơi xuống"** — loại nếu kẻ tấn công ĐÃ có sẵn
+   (hoặc hơn) năng lực mà exploit định mang lại; chỉ nhận nếu nó cho thêm thực sự.
+3. **Không lỗ hổng ngoài phạm vi sử dụng** — loại nếu path không tới được trong
+   dùng thực; nhận nếu tới được (hoặc code dùng rộng không chứng minh được an
+   toàn cho mọi caller).
+4. **Không lỗ hổng từ hành vi đúng chuẩn** — hành vi tuân thủ spec thì không phải
+   bug (trừ khi dự án hứa chặt hơn).
+5. **Không lỗ hổng từ hành vi đã ghi tài liệu** — đã document rõ (nhất là có cảnh
+   báo bảo mật) thì không phải bug.
+6. **Không "thuốc chữa tệ hơn bệnh"** — loại nếu chi phí/đổ vỡ của remediation
+   rõ ràng lớn hơn rủi ro.
+7. **Báo cáo không đủ cũng không cần** — đánh giá bằng MÔ TẢ KỸ THUẬT, bỏ qua số
+   CVE/điểm CVSS/uy tín người báo. Điểm cao + mô tả mơ hồ → `needs_validation`.
+
+### Taint-honesty (ToB taint-trace + awesome-copilot)
+
+- **Reachability ≠ taint flow**: một path "tới được" chưa chứng minh dữ liệu bẩn
+  CHẢY qua đó. Phải có luồng dữ liệu thật.
+- **Sanitizer có tính đặc thù**: HTML-escape KHÔNG chống SQL/shell; mỗi sink cần
+  đúng loại làm sạch của nó.
+- **Skip/empty/failed ≠ clean**: "không có finding" phải phân biệt với "chưa quét
+  / quét lỗi". "Looks fine" không phải bằng chứng — cần trace + bằng chứng cụ thể.
+- **Sau khi loại từng cái, kiểm tra tổ hợp**: các ứng viên bị trượt cổng riêng lẻ
+  có **ghép thành chuỗi khai thác** không? (ToB fp-check batch triage.)
 
 ## 3. Minimum-effect
 
@@ -135,6 +182,15 @@ lại tìm ra). Khi có ledger của run trước:
   vượt quá tác động đã chứng minh." Câu hỏi phân biệt: *kết quả đã chứng minh có
   đánh bại hoàn toàn một control cho hành động có hậu quả thật, hay chỉ làm yếu
   đi? Nếu không nói được thiệt hại cụ thể → severity thấp hơn bạn cảm thấy.*
-- **Confidence** = low/medium/high, **độc lập** với severity (tách ưu tiên khỏi
-  độ chắc). Một lỗ Critical nhưng chứng cứ còn mỏng = severity cao, confidence
-  thấp → cần verify thêm.
+- **Confidence** = thang **0–10**, **độc lập** với severity (tách ưu tiên khỏi
+  độ chắc). Quy ước (Vulnhuntr): `<7` khó là lỗ hổng → thường `rejected`/không
+  báo; `=7` cần điều tra thêm → `needs_validation`; `≥8` rất có khả năng là thật
+  → đủ cân nhắc `confirmed`. Map ra nhãn in bảng: 0–6 = low, 7 = medium, 8–10 =
+  high.
+- **Reachability cap (Vulnhuntr)**: nếu PoC **không khởi đầu từ input người dùng
+  từ xa** (HTTP/API/RPC/socket) — ví dụ cần quyền local/CLI/đã là admin — thì
+  **ép confidence ≤ 6**. Lỗ "chỉ khai thác được tại chỗ" bị tự động hạ, không
+  được lên `confirmed` remote.
+- **Không báo lỗ hổng LOW thuần lý thuyết** (Sentry): HIGH = đã trace + xác nhận
+  → báo kèm bằng chứng; MEDIUM = nghi có nhưng chưa xác nhận → `needs_validation`,
+  KHÔNG khẳng định; LOW/lý thuyết/đã bị mitigate → **không báo**.

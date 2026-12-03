@@ -76,10 +76,13 @@ Nếu skill hiện ra trong danh sách là đã cài đúng.
 
 ## Cách dùng
 
-Skill có **hai chế độ**:
+Skill có **ba chế độ**:
 
 - **Tư vấn (mặc định)**: hỏi nhanh, review một phần — không tự sinh file báo cáo.
 - **Audit đầy đủ**: chạy full 3 phase + sinh báo cáo, khi bạn yêu cầu rõ.
+- **Diff/PR review**: review một commit/PR/diff, đào sâu theo kích thước thay
+  đổi (DEEP/FOCUSED/SURGICAL), bắt check bảo mật bị gỡ & regress fix cũ.
+  Ví dụ: *"Review bảo mật diff của PR #42"* / *"soi commit cuối có hở gì không"*.
 
 ### Gọi trực tiếp
 ```
@@ -139,8 +142,12 @@ nguồn của chính bạn/tổ chức, CTF, nghiên cứu phòng thủ. Chỉ �
 
 ## Credits & License
 
-- Phương pháp luận (3 verdict, adversarial validation, coverage ledger, boundary
-  gate) áp dụng từ [Cloudflare `security-audit-skill`](https://github.com/cloudflare/security-audit-skill) (MIT).
+Phương pháp luận tổng hợp từ các dự án mã nguồn mở hàng đầu về review bảo mật:
+
+- [Cloudflare `security-audit-skill`](https://github.com/cloudflare/security-audit-skill) (MIT) — 3 verdict, adversarial validation, coverage ledger, boundary gate.
+- [Trail of Bits `skills`](https://github.com/trailofbits/skills) — battery 6 cổng fp-check, 7 brocards, differential/PR review, audit-context dossier, taint-honesty.
+- [ProtectAI `vulnhuntr`](https://github.com/protectai/vulnhuntr) — truy hồi call-chain lặp, confidence 0–10 + reachability cap, priming bề mặt tấn công.
+- [`github/awesome-copilot`](https://github.com/github/awesome-copilot) & [`getsentry/skills`](https://github.com/getsentry/skills) — ký hiệu taint-flow, EPSS/KEV, quy tắc không-báo-LOW.
 - Định dạng báo cáo tương thích [`pentest-report-skill`](https://github.com/trongngk/pentest-report-skill) của trongngk.
 
 Phát hành theo giấy phép [MIT](LICENSE).

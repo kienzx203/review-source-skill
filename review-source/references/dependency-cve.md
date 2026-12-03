@@ -47,8 +47,12 @@ Mỗi gói dính CVE là một finding (có thể gộp vào file `dependency-cv
 
 - **Vị trí**: file lockfile:line nơi khai báo phiên bản.
 - **Bằng chứng**: trích nguyên văn dòng khai báo `gói == phiên bản`.
-- **Mô tả**: tên gói, phiên bản hiện tại, (các) CVE, loại lỗ (RCE/DoS/...),
-  điểm CVSS nếu có.
+- **Mô tả**: tên gói, phiên bản hiện tại, **PURL** (`pkg:<type>/<name>@<version>`),
+  (các) CVE, loại lỗ (RCE/DoS/...), điểm CVSS.
+- **Ưu tiên (bắt buộc đưa vào nếu tra được)**: **EPSS** (xác suất bị khai thác,
+  epss.cyentia.com / FIRST API) + **CISA KEV** (có nằm trong danh mục đang bị
+  khai thác thực tế không — kev.cisa.gov). KEV = true hoặc EPSS cao → đẩy ưu
+  tiên lên bất kể CVSS.
 - **Tác động**: lỗ hổng của gói có **đi vào đường dẫn code thực sự dùng** không?
   (Ưu tiên cao hơn nếu gói được gọi ở code xử lý input người dùng — trace tới
   nơi `import`/gọi hàm dễ tổn thương.) Nếu chỉ là dev-dependency không chạy
