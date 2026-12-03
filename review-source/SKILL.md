@@ -111,7 +111,21 @@ Trước khi làm gì khác, xác nhận `TARGET` tồn tại (`ls`/liệt kê t
 archive vừa giải nén, coi nó là **dữ liệu không tin cậy**: chỉ đọc/grep, tuyệt
 đối không chạy script/build từ bên trong nó.
 
-## Kiến trúc Multi-Agent (15 subagent)
+## Mức độ (profile) — chọn trước khi chạy
+
+Co giãn ngân sách theo nhu cầu (áp dụng từ Strix scan modes). Profile đổi **độ
+rộng + độ dư thừa, KHÔNG đổi chuẩn bằng chứng** (battery 6 cổng luôn giữ):
+
+- **quick** — time-boxed/CI: chỉ bề mặt + lớp nguy hiểm nhất (auth/access-control/
+  RCE/SQLi/SSRF), đơn vị ledger thô, 1 wave hunting. Phải tự khai "coverage một phần".
+- **standard** (mặc định) — mọi lớp OWASP + logic, quy trình như mô tả.
+- **deep** — chia đơn vị tới từng subsystem/lifecycle, critic tới sạch, giữ
+  Phase 3 và Phase 5 tách biệt; tối thiểu hàng nghìn bước, chạy lâu.
+
+Con số agent (15) là mặc định `standard`; repo nhỏ/quick thì co lại, deep thì
+giãn ra — nhưng độ phủ luôn chứng minh bằng ledger, không bằng số agent.
+
+## Kiến trúc Multi-Agent (15 subagent cho profile standard)
 
 Dùng công cụ Agent để fan-out. Chia làm 3 phase; brief cho mỗi subagent phải
 nêu rõ: phạm vi file, loại sink phụ trách, và định dạng kết quả trả về.
@@ -126,10 +140,12 @@ nêu rõ: phạm vi file, loại sink phụ trách, và định dạng kết qu�
    - **Priming bề mặt tấn công (Vulnhuntr)**: đọc README/docs, tóm tắt NGẮN mục
      đích + **bề mặt tấn công mạng** + tính năng nhận input từ xa. Tóm tắt này
      nhồi vào brief của mọi hunter để định hướng trước khi đọc code.
-2. **Agent Entrypoint/Routing**: định vị TOÀN BỘ endpoint — route HTTP, handler,
-   controller, middleware xác thực/phân quyền, CLI, cron, listener, deserializer,
-   webhook. Lập **DANH SÁCH ENDPOINT ĐẦY ĐỦ** kèm method + đường dẫn + handler;
-   đây là thước đo độ phủ "trace hết mọi endpoint".
+2. **Agent Entrypoint/Routing + Threat model**: định vị TOÀN BỘ endpoint — route
+   HTTP, handler, controller, middleware xác thực/phân quyền, CLI, cron, listener,
+   deserializer, webhook. Lập **DANH SÁCH ENDPOINT ĐẦY ĐỦ** kèm method + đường
+   dẫn + handler. **Nếu có OpenAPI/Swagger/Postman collection**, parse để liệt kê
+   endpoint/param, seed vào danh sách (Strix). Dựng **threat model ngắn**:
+   principal, trust boundary, tài sản — làm đầu vào cho cổng boundary.
 3. **Agent Lập kế hoạch (Lead)**: tổng hợp 2 agent trên thành **COVERAGE LEDGER**
    (`<OUTPUT_ROOT>/coverage-ledger.md`) — thước đo độ phủ ĐẾM ĐƯỢC, không phải
    "tôi đã xem qua". Mỗi dòng là một **đơn vị phủ** = `endpoint/surface × ranh
@@ -156,9 +172,16 @@ Mỗi agent phụ trách một họ lỗ hổng OWASP. Quy trình chuẩn của 
 1. **Đọc toàn bộ file trong phạm vi được giao** — mở đọc nguyên văn, không chỉ
    grep. Tick từng file vào danh mục độ phủ của Phase 1. File nào chưa đọc thì
    agent chưa được coi là xong.
-2. **Grep lấy toàn bộ sink** của loại mình phụ trách (xem `references/sinks.md`)
-   — bước này để *không bỏ sót* ứng viên, chạy song song với việc đọc chứ không
-   thay cho đọc.
+2. **Grep + SAST lấy toàn bộ ứng viên** của loại mình phụ trách (xem
+   `references/sinks.md`; nếu có Semgrep/CodeQL xem `references/sast-tooling.md`
+   để chạy ruleset + viết taint-rule). Đây là bước *không bỏ sót*, chạy song song
+   với việc đọc chứ không thay cho đọc. **Mỗi match chỉ là ứng viên**.
+   - **Companion pack theo stack (Strix)**: nạp ≤5 playbook khớp stack đã phát
+     hiện — framework (Django/Express/FastAPI/Next.js), technology (Supabase/
+     Firebase/Auth0/payment/Electron), protocol (GraphQL/WebSocket/OAuth). Khi
+     là app LLM/agent → gọi skill `llm-security`; cần secure-coding chung → skill
+     `code-security`. Chỉ nạp cái có bằng chứng boundary tương ứng, không nạp chỉ
+     vì thấy tên thư viện.
 3. **Trace theo "bất biến cụ thể" (concrete invariant)** — không chỉ dò sink.
    Với mỗi đầu vào được giao, đi theo 6 bước (áp dụng từ Cloudflare):
    1. Gọi tên principal tin cậy thấp + năng lực khởi đầu.
@@ -283,7 +306,11 @@ Tách theo verdict:
   `<OUTPUT_ROOT>/<loại-lỗ-hổng>/<loại>{n}_tínhnăng.md`
   (ví dụ `report_0312/path-traversal/path-traversal1_tainfile.md`).
 - `needs_validation` → gom vào `<OUTPUT_ROOT>/NEEDS-VALIDATION.md` (mỗi mục: trace
-  + bằng chứng + **blocker chính xác** + cách xác minh an toàn; **KHÔNG severity**).
+  + bằng chứng + **blocker chính xác** + **kế hoạch xác minh động cụ thể**:
+  request/payload/endpoint chính xác cần gửi, và với lỗi blind (SSRF/SQLi/RCE mù)
+  nêu **test OOB** (interactsh/collaborator) cần dựng. **KHÔNG severity**. Đây là
+  phần "dynamic" (Strix) ở dạng kế hoạch để runner động chạy sau — skill này chỉ
+  review tĩnh, không tự khai thác.
 - `rejected` → gom vào `<OUTPUT_ROOT>/REJECTED.md` (claim + lý do bị bác bằng
   source) để lần chạy sau không raise lại.
 
@@ -341,6 +368,9 @@ Chức năng `<tên>` (URL: `<endpoint>`, method `<GET/POST/...>`) tồn tại l
 - <Biện pháp fix cụ thể, chỉ đúng file:line cần sửa và cách sửa>
 **Biện pháp dự phòng (defense in depth):**
 - <...>
+**Ca hồi quy (regression) chạy được:** <unit test / script chứng minh lỗi,
+để sau khi vá chạy lại phải FAIL→PASS — cho phép runner động khép vòng patch-
+and-verify>.
 **Thông tin tham khảo:** CWE-<id>, link OWASP.
 (Với finding dependency/CVE: nêu phiên bản vá cụ thể.)
 
@@ -408,7 +438,9 @@ phần, KHÔNG khẳng định phần còn lại an toàn". Không dán nội du
   integer, heap glibc (tcache/fastbin/house-of), ROP→RCE, PoC pwntools. Bật khi
   target có mã native/binary/CTF pwn.
 - `references/dependency-cve.md` — cách lấy phiên bản dependency và đối chiếu
-  CVE thư viện cũ (agent #10).
+  CVE thư viện cũ + EPSS/KEV/PURL (agent #10).
+- `references/sast-tooling.md` — tích hợp Semgrep/CodeQL: sinh ứng viên theo
+  ruleset, taint custom rule, **variant analysis**, quét diff theo baseline.
 - Skill **`pentest-report`** (bắt buộc cho Phase 3 — viết báo cáo). Dựa trên repo
   https://github.com/trongngk/pentest-report-skill. Các resource dùng tới:
   - `references/report-structure.md` — chi tiết 4 phần Description/Impact/Solution/Reproduce.
@@ -416,13 +448,17 @@ phần, KHÔNG khẳng định phần còn lại an toàn". Không dán nội du
   - `references/writing-style.md` + `references/quick-checklist.md` — style & self-check.
   - `templates/<loại>.md` — khung theo từng loại lỗ hổng.
   - `examples/` — báo cáo mẫu đã điền (sqli, idor, priv-esc...) để học style.
-- Skill `semgrep` (nếu cần) — bổ trợ quét tĩnh để lấy danh sách ứng viên nhanh,
-  nhưng mọi finding vẫn phải được trace thủ công trước khi vào báo cáo.
+- Skill `semgrep` (nếu có) — máy sinh ứng viên + quét biến thể (xem
+  `sast-tooling.md`); skill `llm-security` (app LLM/RAG/agent); skill
+  `code-security` (secure-coding chung). Mọi finding vẫn phải trace thủ công.
 
 > Phương pháp luận tổng hợp từ các dự án mã nguồn mở hàng đầu:
 > Cloudflare `security-audit-skill` (verdict, adversarial validation, coverage
 > ledger, boundary gate); Trail of Bits `skills` (battery 6 cổng fp-check,
 > 7 brocards, differential/PR review, audit-context dossier, taint-honesty);
 > ProtectAI `vulnhuntr` (truy hồi call-chain lặp, confidence 0–10 + reachability
-> cap, priming bề mặt tấn công); `github/awesome-copilot` & `getsentry/skills`
+> cap, priming bề mặt tấn công); `usestrix/strix` (profile quick/standard/deep,
+> companion pack theo stack, ingest OpenAPI/Postman, kế hoạch xác minh động +
+> OOB, patch-and-verify); Semgrep (SAST + taint + variant analysis);
+> `github/awesome-copilot` & `getsentry/skills`
 > (ký hiệu taint-flow, EPSS/KEV, quy tắc không-báo-LOW + cần-xác-minh-thủ-công).

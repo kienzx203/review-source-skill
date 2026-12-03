@@ -40,6 +40,24 @@ mặt tương ứng → kích hoạt lại Phase 1 cho phần đó.
   `references/pwnable-binary.md`. Bắt buộc có đơn vị trong ledger nếu target có
   mã C/C++/binary/CTF pwn.
 
+## Lớp hiện đại (áp dụng từ Strix — thường bị checklist cũ bỏ sót)
+
+Thêm đơn vị ledger khi source/stack cho thấy bề mặt tương ứng:
+
+- **Semantic confusion** — khác biệt parser/normalize/representation giữa hai
+  component (vd WAF parse khác backend) → bypass.
+- **HTTP request smuggling / header injection** — CL.TE/TE.CL, CRLF vào header/log.
+- **Prototype pollution** (JS/Node) — `__proto__`/`constructor.prototype` từ input.
+- **Mass assignment** — bind cả body vào model (xem thêm `logic-flaws.md`).
+- **Argument injection** — chèn option/argv vào lệnh (`--output=`, `-o`).
+- **Subdomain takeover** — CNAME trỏ tới dịch vụ đã huỷ.
+- **Race conditions / TOCTOU** — double-spend/double-approve (xem `logic-flaws.md`).
+- **SSTI / XXE / insecure deserialization** — template/XML/object từ input.
+- **Agentic / MCP security** — tool/effective-authority, confused-deputy của agent.
+- **LLM app (OWASP LLM01–LLM10)** — prompt injection (direct/indirect/multimodal),
+  rò rỉ system prompt, tool-result injection, memory poisoning. Khi target là
+  app LLM/RAG/agent → **gọi skill `llm-security`** để phủ lớp này.
+
 ## 3 lớp "hay bị bỏ sót" (áp dụng từ Cloudflare)
 
 Grep sink thường trượt các lớp này — phải chủ động soi:
