@@ -21,6 +21,10 @@ mô hình **3 verdict** (`confirmed` / `needs_validation` / `rejected`),
 - **3 verdict**: `confirmed` (đủ PoC) / `needs_validation` (bị chặn bởi sự thật ngoài source) / `rejected` (bị source bác, vẫn lưu lại).
 - **Logic nghiệp vụ**: IDOR, luồng tiền, đổi trạng thái, mass assignment, race/TOCTOU, bỏ bước xác thực, số âm, replay.
 - **Dependency/CVE**: đọc manifest/lockfile, đối chiếu CVE, nêu phiên bản vá.
+- **Pwnable / khai thác nhị phân (mức chuyên gia)**: khi target có mã native
+  C/C++/binary/CTF pwn — stack/heap overflow, UAF, double-free, off-by-one,
+  format string, integer/OOB, type confusion, heap exploitation (tcache/fastbin/
+  house-of), ROP→RCE; PoC bằng pwntools.
 - **Báo cáo** theo 4 phần Description / Impact / Solution / Reproduce (tương thích skill [`pentest-report`](https://github.com/trongngk/pentest-report-skill)).
 - Console chỉ in bảng tóm tắt: `| Lỗ hổng | File:dòng | Engine | Loại | Mức độ | Confidence |`.
 
@@ -121,6 +125,7 @@ review-source/
     ├── sinks.md                          # pattern grep theo 10 họ sink
     ├── owasp-checklist.md                # OWASP Top 10 + Wildcard/Obvious/Git-history
     ├── logic-flaws.md                    # lỗ hổng logic nghiệp vụ
+    ├── pwnable-binary.md                 # khai thác nhị phân & memory-corruption (chuyên gia)
     └── dependency-cve.md                 # quét thư viện cũ dính CVE
 ```
 

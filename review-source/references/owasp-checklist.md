@@ -35,6 +35,10 @@ mặt tương ứng → kích hoạt lại Phase 1 cho phần đó.
 - Open Redirect.
 - Mass Assignment / over-posting.
 - Race condition / TOCTOU ở thao tác nhạy cảm.
+- **Pwnable / memory-corruption** (khi có mã native/binary): stack/heap overflow,
+  UAF, double-free, off-by-one, format string, integer/OOB, type confusion →
+  `references/pwnable-binary.md`. Bắt buộc có đơn vị trong ledger nếu target có
+  mã C/C++/binary/CTF pwn.
 
 ## 3 lớp "hay bị bỏ sót" (áp dụng từ Cloudflare)
 

@@ -8,9 +8,12 @@ description: >-
   dùng muốn: audit/review source code tìm lỗ hổng bảo mật, "soi" một repo,
   "quét lỗ hổng" một thư mục mã nguồn, tìm sink nguy hiểm (SQLi, RCE, path
   traversal, SSRF, IDOR, XSS, deserialization, command injection...), đánh giá
-  bảo mật theo OWASP, hoặc viết báo cáo pentest từ source. Kích hoạt kể cả khi
-  người dùng chỉ đưa đường dẫn repo và nói "review giúp" hay "tìm lỗ hổng trong
-  này".
+  bảo mật theo OWASP, hoặc viết báo cáo pentest từ source. Bao gồm cả lỗ hổng
+  logic nghiệp vụ, thư viện cũ dính CVE, VÀ lỗ hổng pwnable/khai thác nhị phân
+  mức chuyên gia khi target là mã native C/C++/binary/CTF pwn (stack/heap
+  overflow, UAF, double-free, format string, ROP, heap exploitation). Kích hoạt
+  kể cả khi người dùng chỉ đưa đường dẫn repo và nói "review giúp", "tìm lỗ hổng
+  trong này", hay "pwn/khai thác binary này".
 ---
 
 # Review Source — AppSec/Pentest Source Code Audit
@@ -55,6 +58,12 @@ finding. Nên:
   dependency dễ tổn thương là một finding (ghi rõ CVE, phiên bản vá).
 - **Quét toàn diện theo OWASP** (Top 10 + các lớp lỗ hổng phổ biến), không bỏ
   sót loại nào chỉ vì repo "trông sạch".
+- **Pwnable / memory-corruption (khi có mã native hoặc binary).** Nếu target có
+  C/C++/Rust-unsafe/cgo/assembly, có binary, service socket/stdin, parser nhị
+  phân, hoặc là CTF pwn → bật lớp khai thác nhị phân mức chuyên gia: stack/heap
+  overflow, UAF, double-free, off-by-one, format string, integer/OOB, type
+  confusion, race/TOCTOU, tới ROP/ret2libc/heap-fengshui. Xem
+  `references/pwnable-binary.md`.
 
 ### Cổng "boundary + result" — điều kiện để coi là lỗ hổng
 
@@ -124,7 +133,7 @@ nêu rõ: phạm vi file, loại sink phụ trách, và định dạng kết qu�
 > bằng "số agent đã chạy" hay "đã quét xong".** Đây là chốt chống bỏ sót: một
 > đơn vị chỉ `covered` khi có file:line đã đọc + check cụ thể đã làm.
 
-### Phase 2 — Execution (10 agent chạy SONG SONG)
+### Phase 2 — Execution (10 agent song song, +1 pwnable khi có mã native)
 
 Mỗi agent phụ trách một họ lỗ hổng OWASP. Quy trình chuẩn của mỗi agent:
 
@@ -173,10 +182,13 @@ Phân bổ 10 agent gợi ý (điều chỉnh theo repo thực tế):
 | 8 | XSS / template injection / output chưa encode / File Upload / XXE / SSTI |
 | 9 | **Logic nghiệp vụ**: luồng tiền/giao dịch, đổi trạng thái, mass assignment, race/TOCTOU, bỏ bước, giá/số lượng âm, replay (`references/logic-flaws.md`) |
 | 10 | **Dependency/CVE + Secrets/Misconfig**: thư viện cũ dính CVE, hardcoded secret, lộ dữ liệu nhạy cảm, cấu hình sai (`references/dependency-cve.md`) |
+| 11* | **Pwnable / memory-corruption** (CHỈ khi có mã native/binary): stack/heap overflow, UAF, double-free, off-by-one, format string, integer/OOB, type confusion, race, → ROP/ret2libc/heap (`references/pwnable-binary.md`) |
 
-> Agent #9 (logic) và #10 (CVE) là bắt buộc — đây là hai lớp người dùng yêu cầu
-> không được bỏ. Agent #10 phải đọc mọi manifest/lockfile và liệt kê từng
-> dependency dính CVE (kèm số CVE + phiên bản vá).
+> Agent #9 (logic) và #10 (CVE) là bắt buộc. Agent #10 phải đọc mọi
+> manifest/lockfile và liệt kê từng dependency dính CVE (kèm số CVE + phiên bản
+> vá). **Agent #11 (pwnable) bật khi và chỉ khi** Phase 1 thấy mã native/binary/
+> service nhị phân/CTF pwn — khi đó đây là agent chuyên gia bắt buộc, không gộp
+> chung với injection web.
 
 > Lưu ý quy mô: 10 subagent song song tốn nhiều token. Nếu repo nhỏ hoặc muốn
 > tiết kiệm, gộp còn 3–5 agent theo nhóm sink gần nhau, hoặc chạy theo đợt —
@@ -321,6 +333,13 @@ Chức năng `<tên>` (URL: `<endpoint>`, method `<GET/POST/...>`) tồn tại l
 > KHÔNG viết file theo khung này — đưa vào `NEEDS-VALIDATION.md` với blocker +
 > cách xác minh, không bịa request đã chạy thành công, không gán severity.
 
+> **Biến thể PoC cho finding pwnable**: phần Reproduce dùng **script khai thác
+> (pwntools)** thay cho HTTP request — nêu `checksec`/mitigation, offset (cách
+> tìm), từng primitive (leak → arbitrary write → RIP), chain cuối, và kết quả
+> quan sát trên **bản dummy** (shell/`id`/đọc flag). PoC tối thiểu chứng minh
+> control luồng thực thi, không tạo payload phá hoại. Chi tiết:
+> `references/pwnable-binary.md`.
+
 ## Lưu kết quả & output ra console
 
 - Ghi **toàn bộ chi tiết** vào các file `.md` dưới `<OUTPUT_ROOT>`
@@ -354,6 +373,10 @@ phần, KHÔNG khẳng định phần còn lại an toàn". Không dán nội du
   Git-history" để Phase 3 kiểm tra độ phủ, tránh bỏ sót họ lỗ hổng.
 - `references/logic-flaws.md` — danh mục lỗ hổng logic nghiệp vụ và cách soi
   từng endpoint (agent #9).
+- `references/pwnable-binary.md` — khai thác nhị phân & memory-corruption mức
+  chuyên gia (agent #11): checksec/mitigation, stack/heap/UAF/format-string/
+  integer, heap glibc (tcache/fastbin/house-of), ROP→RCE, PoC pwntools. Bật khi
+  target có mã native/binary/CTF pwn.
 - `references/dependency-cve.md` — cách lấy phiên bản dependency và đối chiếu
   CVE thư viện cũ (agent #10).
 - Skill **`pentest-report`** (bắt buộc cho Phase 3 — viết báo cáo). Dựa trên repo
