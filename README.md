@@ -35,14 +35,14 @@ thư mục này vào nơi Claude Code quét skill.
 
 **Linux / macOS / WSL:**
 ```bash
-git clone https://github.com/<user>/review-source-skill.git
+git clone https://github.com/kienzx203/review-source-skill.git
 mkdir -p ~/.claude/skills
 cp -r review-source-skill/review-source ~/.claude/skills/review-source
 ```
 
 **Windows (PowerShell):**
 ```powershell
-git clone https://github.com/<user>/review-source-skill.git
+git clone https://github.com/kienzx203/review-source-skill.git
 $dest = "$env:USERPROFILE\.claude\skills\review-source"
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
 Copy-Item -Recurse -Force review-source-skill\review-source\* $dest
